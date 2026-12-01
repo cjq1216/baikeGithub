@@ -1,12 +1,21 @@
 {% extends 'base.html' %}
+{% set errors = {
+  400: ('请求未能提交', '请检查填写的内容。如果表单已过期，请返回原页面，刷新后重试。'),
+  403: ('你没有访问权限', '如果你有相应权限，请确认已登录正确的账号。'),
+  404: ('页面未找到', '页面可能已移动或删除。你可以返回首页重新搜索。'),
+  405: ('无法以此方式访问页面', '请返回原页面，使用页面上的按钮重试。'),
+  413: ('提交的内容过长', '请返回原页面，缩短内容后重新提交。'),
+  500: ('百科暂时无法处理请求', '请稍后重试。')
+} %}
+{% set heading, help = errors.get(error.code, ('请求未能完成', '请返回首页或稍后重试。')) %}
 
-{% block title %}{{ error.code }} {{ error.name }} — 641 大百科{% endblock %}
+{% block title %}{{ error.code }} {{ heading }} · 641 大百科{% endblock %}
 
 {% block content %}
-  <article class="baike-error-page">
-    <p class="baike-error-code">{{ error.code }}</p>
-    <p class="baike-error-name">{{ error.name }}</p>
-    <p class="baike-error-desc">{{ error.description }}</p>
-    <a href="{{ url_for('apple.home') }}" role="button">返回首页</a>
-  </article>
+  <section class="panel error-page">
+    <p class="error-code">{{ error.code }}</p>
+    <h1>{{ heading }}</h1>
+    <p class="muted">{{ help }}</p>
+    <a class="button" href="{{ url_for('apple.home') }}">返回首页</a>
+  </section>
 {% endblock %}

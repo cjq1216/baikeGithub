@@ -1,19 +1,13 @@
-# 互动百科 (baike) — app 容器示例
-# MySQL 与 nginx 假定由外部基础设施提供,本 compose 仅展示 baike app 启动方式
-# 使用方法:
-#   1. 准备 .env.prod.local(从模板 cp 出来):
-#        cp .env.prod .env.prod.local
-#        vim .env.prod.local   # 填 DB_PASSWORD / FLASK_SECRET
-#   2. 构建并拉起: docker compose build && docker compose up -d
-#   3. 验证: curl http://localhost:8000/user/home
+# 先执行 docker load -i baike-secure.tar，并准备 README 中的 .env.prod.local。
+# docker compose -f docker-compose.example.yml up -d --pull never
+# MySQL 和 HTTPS 反向代理由外部提供。env_file 的 raw 格式要求 Compose 2.30+。
 services:
   baike:
     image: baike:latest
-    build:
-      context: .
-      dockerfile: Dockerfile
+    platform: linux/amd64
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
-      - .env.prod.local   # 容器内 APP_ENV=prod,DB_*,FLASK_SECRET 全部从这一文件注入
-    restart: always
+      - path: .env.prod.local
+        format: raw
+    restart: unless-stopped

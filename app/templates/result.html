@@ -1,39 +1,36 @@
 {% extends 'base.html' %}
+{% from '_components.html' import search_form, lemma_grid, page_navigation %}
 
-{% block title %}搜索结果 — 641 大百科{% endblock %}
+{% block title %}搜索词条 · 641 大百科{% endblock %}
 
 {% block content %}
-  <article class="baike-card">
-    <header>
-      <h1>搜索结果</h1>
-    </header>
-    <form action="{{ url_for('apple.search') }}" method="get" role="search">
-      <input type="search" name="q" required value="{{ request.args.get('q', '') }}" placeholder="搜索词条...">
-      <button type="submit">search</button>
-    </form>
-  </article>
+  <header class="page-heading search-heading">
+    <p class="eyebrow">词条检索</p>
+    <h1>搜索词条</h1>
+    {{ search_form('result-search', q) }}
+  </header>
 
-  {% if results %}
-    <div class="baike-grid" style="margin-top:1rem;">
-      {% for result in results %}
-        <article class="baike-card baike-lemma-card">
-          <header>
-            <h3><a href="{{ url_for('apple.detail', title=result.title) }}">{{ result.title }}</a></h3>
-          </header>
-          <p>
-            <span class="baike-meta">最后编辑于 {{ result.updated_at.strftime('%Y-%m-%d %H:%M') }}</span>
-            <span class="baike-meta">浏览 {{ result.view_count }} 次</span>
-          </p>
-          <p>Welcome to use '641 Search Engine'. Click to view details.</p>
-        </article>
-      {% endfor %}
-    </div>
+  {% if pagination and pagination.items %}
+    <section class="search-results" aria-labelledby="results-heading">
+      <header class="section-heading">
+        <div>
+          <h2 id="results-heading">“{{ q }}” 的搜索结果</h2>
+          <p class="muted">共 {{ pagination.total }} 条词条</p>
+        </div>
+      </header>
+      {{ lemma_grid(pagination.items) }}
+      {% call(page) page_navigation(pagination, '搜索结果分页') %}{{ url_for('apple.search', q=q, page=page) }}{% endcall %}
+    </section>
   {% else %}
-    <div class="baike-empty baike-card" style="margin-top:1rem;">
-      <div class="baike-empty-icon">∅</div>
-      <p class="baike-empty-title">未找到相关词条</p>
-      <p class="baike-empty-hint">试试其他关键字,或贡献第一条词条。</p>
-      <a href="{{ url_for('apple.add') }}" role="button" class="baike-cta">新增词条</a>
-    </div>
+    <section class="panel empty-state">
+      {% if q %}
+        <h2>未找到“{{ q }}”</h2>
+        <p>换一个关键词试试，或者创建这条词条。</p>
+        <a class="button" href="{{ url_for('apple.add', title=q) if q|length <= 40 else url_for('apple.add') }}">创建词条</a>
+      {% else %}
+        <h2>想查找什么？</h2>
+        <p>在上方输入词条标题的关键词开始搜索。</p>
+      {% endif %}
+    </section>
   {% endif %}
 {% endblock %}

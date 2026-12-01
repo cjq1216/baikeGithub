@@ -1,100 +1,55 @@
 <!DOCTYPE html>
-<html lang="zh-cn">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>{% block title %}641 大百科{% endblock %}</title>
-
-  <!-- Pico.css 2.0.6 (D-53: jsdelivr CDN + SRI + crossorigin) -->
-  <link rel="stylesheet"
-        href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.0.6/css/pico.min.css"
-        integrity="sha384-7P0NVe9LPDbUCAF+fH2R8Egwz1uqNH83Ns/bfJY0fN2XCDBMUI2S9gGzIOIRBKsA"
-        crossorigin="anonymous">
-
-  <!-- HTMX 1.9.10 (D-53: jsdelivr CDN + SRI + crossorigin, defer 不阻塞渲染) -->
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@1.9.10/dist/htmx.min.js"
-          integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC"
-          crossorigin="anonymous" defer></script>
-
-  <!-- 暗色模式初始值 (D-57 + CD-15: 立刻 IIFE 读 localStorage 决定 data-theme) -->
-  <script>
-    (function() {
-      var k = 'pico-preferred-color-scheme';
-      var saved = localStorage.getItem(k);
-      var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      var theme = saved || (prefersDark ? 'dark' : 'light');
-      document.documentElement.setAttribute('data-theme', theme);
-    })();
-  </script>
-
-  <!-- BAIKE 自定义样式 (Pico 之后) -->
-  <link rel="stylesheet"
-        href="{{ url_for('static', filename='stylesheets/baike.css') }}">
-
+  <script src="{{ url_for('static', filename='javascripts/baike.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='stylesheets/baike.css') }}">
   {% block head %}{% endblock %}
 </head>
 <body>
-  <header class="container">
-    <nav>
-      <ul>
-        <li><a href="{{ url_for('apple.home') }}" class="baike-brand">641 大百科</a></li>
-      </ul>
-      <ul id="nav-right"
-          class="baike-nav-actions"
-          hx-get="/api/nav-fragment"
-          hx-trigger="load, nav-refresh from:body"
-          hx-swap="outerHTML">
-        <!-- 登录/用户名/登出按钮由 Plan 4.3 /api/nav-fragment 端点首次触发时填充 -->
-        <li><a href="{{ url_for('apple.login') }}">登录</a></li>
-        <li><a href="{{ url_for('apple.regist') }}">注册</a></li>
-      </ul>
-      <ul>
-        <li>
-          <button id="theme-toggle" aria-label="切换主题" type="button" class="secondary outline">🌙</button>
-        </li>
-      </ul>
+  <a class="skip-link" href="#main-content">跳至正文</a>
+  <header class="site-header">
+    <nav class="container site-nav" aria-label="主导航">
+      <a href="{{ url_for('apple.home') }}" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 6c-2.8-2-5.5-2.4-9-1v13c3.5-1.4 6.2-1 9 1 2.8-2 5.5-2.4 9-1V5c-3.5-1.4-6.2-1-9 1Zm0 0v13"/>
+          </svg>
+        </span>
+        <span>641 大百科</span>
+      </a>
+      <div class="nav-controls">
+        {% include '_nav_right.html' %}
+        <button id="theme-toggle" class="theme-toggle button button-secondary" type="button" hidden>
+          <svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20.8 14.1A8.9 8.9 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9Z"/></svg>
+          <svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        </button>
+      </div>
     </nav>
   </header>
 
-  <main class="container">
-    {% with messages = get_flashed_messages() %}
+  <main id="main-content" class="container site-main" tabindex="-1">
+    {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        <div class="baike-flash-stack">
-          {% for message in messages %}
-            {# flash() 当前未传 category,统一走中性提示色,样式由 baike-flash 接管 #}
-            <div class="baike-flash">{{ message }}</div>
+        <div class="notice-stack">
+          {% for category, message in messages %}
+            {% set kind = category if category in ('success', 'error') else 'message' %}
+            <p class="notice notice-{{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}">{{ message }}</p>
           {% endfor %}
         </div>
       {% endif %}
     {% endwith %}
-
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="container">
-    <small>© 641 大百科 · Powered by Pico.css + HTMX</small>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>641 大百科</strong> <span class="footer-tagline">一起记录，一起完善。</span></span>
+      <a href="{{ url_for('apple.home') }}">百科首页</a>
+    </div>
   </footer>
-
-  <!-- 主题切换按钮 + nav 导航快捷入口 (D-57: 点击切换 data-theme + localStorage 持久化) -->
-  <script>
-    (function() {
-      var btn = document.getElementById('theme-toggle');
-      if (!btn) return;
-      function syncIcon() {
-        var t = document.documentElement.getAttribute('data-theme') || 'light';
-        btn.textContent = t === 'dark' ? '☀️' : '🌙';
-      }
-      syncIcon();
-      btn.addEventListener('click', function() {
-        var current = document.documentElement.getAttribute('data-theme') || 'light';
-        var next = current === 'dark' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', next);
-        try { localStorage.setItem('pico-preferred-color-scheme', next); } catch (e) {}
-        syncIcon();
-      });
-    })();
-  </script>
-
-  {% block bottom %}{% endblock %}
 </body>
 </html>

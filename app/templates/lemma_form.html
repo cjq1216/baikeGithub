@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% set editing = lemma is not none %}
+{% set heading = '编辑词条' if editing else '创建词条' %}
+
+{% block title %}{{ heading }} · 641 大百科{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='stylesheets/quill/quill.snow.css') }}">
+  <script defer src="{{ url_for('static', filename='javascripts/quill/quill.min.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='javascripts/lemma-editor.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+  <section class="panel editing-panel" aria-labelledby="editor-heading">
+    <header class="page-heading">
+      <p class="eyebrow">百科共建</p>
+      <h1 id="editor-heading">{{ heading }}</h1>
+      <p class="muted">{{ '完善词条正文，保存后即可查看更新。' if editing else '用清晰的标题和正文，把知识分享给大家。' }}</p>
+    </header>
+    <form id="lemma-form" class="field-stack" action="{{ url_for('api.modify' if editing else 'api.add') }}" method="post"{% if form_error|default('') %} aria-describedby="lemma-error"{% endif %}>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if form_error|default('') %}<p id="lemma-error" class="notice notice-error" role="alert">{{ form_error }}</p>{% endif %}
+      <div class="field">
+        <label for="lemma-title">词条标题</label>
+        {% if editing %}
+          <input type="hidden" name="lemma_id" value="{{ lemma.id }}">
+          <input type="text" id="lemma-title" value="{{ title }}" readonly aria-describedby="lemma-title-hint">
+          <p class="field-hint" id="lemma-title-hint">已有词条的标题不可修改。</p>
+        {% else %}
+          <input type="text" id="lemma-title" name="title" value="{{ title }}" required maxlength="40" aria-describedby="lemma-title-hint">
+          <p class="field-hint" id="lemma-title-hint">使用简洁、明确的标题（最多 40 字）。</p>
+        {% endif %}
+      </div>
+      <div class="field">
+        <label for="lemma-content" id="lemma-content-label">词条正文</label>
+        <p class="field-hint" id="lemma-content-hint">使用 <code>[[词条标题]]</code> 添加站内词条链接。</p>
+        <textarea name="content" id="lemma-content" rows="10" placeholder="在这里编写词条正文" required aria-describedby="lemma-content-hint">
+{{ content|default('')|forceescape }}</textarea>
+        <div class="editor-pane" hidden>
+          <div class="lemma-toolbar" role="group" aria-label="正文格式">
+            <span class="ql-formats">
+              <button type="button" class="ql-bold" aria-label="粗体" title="粗体"></button>
+              <button type="button" class="ql-italic" aria-label="斜体" title="斜体"></button>
+              <button type="button" class="ql-underline" aria-label="下划线" title="下划线"></button>
+            </span>
+            <span class="ql-formats">
+              <button type="button" class="ql-header" value="2" aria-label="二级标题" title="二级标题"></button>
+              <button type="button" class="ql-header" value="3" aria-label="三级标题" title="三级标题"></button>
+              <button type="button" class="ql-list" value="ordered" aria-label="有序列表" title="有序列表"></button>
+              <button type="button" class="ql-list" value="bullet" aria-label="无序列表" title="无序列表"></button>
+            </span>
+            <span class="ql-formats">
+              <button type="button" class="ql-blockquote" aria-label="引用" title="引用"></button>
+              <button type="button" class="ql-link" aria-label="添加或移除链接" title="添加或移除链接"></button>
+              <button type="button" class="ql-clean" aria-label="清除格式" title="清除格式"></button>
+            </span>
+          </div>
+          <div class="lemma-editor"></div>
+        </div>
+      </div>
+      <div class="action-row">
+        <button class="button" type="submit">{{ '保存修改' if editing else '发布词条' }}</button>
+        <a class="button button-secondary" href="{{ url_for('apple.detail', title=lemma.title) if editing else url_for('apple.home') }}">取消</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

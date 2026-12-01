@@ -1,9 +1,13 @@
 # coding=utf-8
-from flask import render_template, Blueprint, redirect, url_for, request, session, current_app, flash
-from flask_login import login_required, current_user
-from app.api.model import User, Lemma, Comment, db
-from sqlalchemy import update
-import random
+from html import escape
+
+from flask import abort, render_template, Blueprint, url_for, request
+from flask_login import login_required
+from sqlalchemy import select, update
+
+from app.api.model import Lemma, Comment, db
+from app.auth import safe_next
+from app.content import MAX_TITLE_LENGTH, clean_content
 
 user = Blueprint(
         'apple',
@@ -12,72 +16,89 @@ user = Blueprint(
 
 @user.route('/home')
 def home():
-    return render_template('home.html')
+    recent = db.session.scalars(
+        select(Lemma).order_by(Lemma.updated_at.desc(), Lemma.id.desc()).limit(6)
+    ).all()
+    return render_template('home.html', recent=recent)
+
+
+def _page_arg(name):
+    page = request.args.get(name, '1')
+    if page.isascii() and page.isdecimal() and len(page) <= 9:
+        number = int(page)
+        if number > 0:
+            return number
+    abort(404)
+
 
 @user.route('/login')
 def login():
-    return render_template('signin.html')
+    return render_template('signin.html', next_url=safe_next(request.args.get('next')))
 
 @user.route('/regist')
 def regist():
-    return render_template('register.html')
+    return render_template('register.html', next_url=safe_next(request.args.get('next')))
 
 @user.route('/add')
 @login_required
 def add():
-    # D-49: 接受 ?title=... query 参数预填到 title input
-    prefill_title = request.args.get('title', '').strip()
-    return render_template('add.html', prefill_title=prefill_title)
+    title = request.args.get('title', '').strip()[:MAX_TITLE_LENGTH]
+    return render_template('lemma_form.html', lemma=None, title=title, content='')
 
 @user.route('/search', methods=['GET'])
 def search():
-    # D-45: GET + ?q=... (旧 POST searchtext 参数已删)
     q = request.args.get('q', '').strip()
-    lemmas = []
+    if len(q) > MAX_TITLE_LENGTH:
+        abort(400, '搜索词最多 40 个字符。')
+    pagination = None
     if q:
-        lemmas = Lemma.query.filter(Lemma.title.like('%' + q + '%')).limit(20).all()
-    # HTMX 请求:直接返回 _search_result.html 片段
-    if request.headers.get('HX-Request'):
-        return render_template('_search_result.html', lemmas=lemmas)
-    # 非 HTMX:noscript fallback / 浏览器整页 GET 走 result.html 完整页
-    if not lemmas and q:
-        flash('所查词条不存在，工作人员正在努力完整词条库～～')
-        return redirect(url_for('apple.home'))
-    return render_template('result.html', results=lemmas)
+        query = select(Lemma).where(Lemma.title.contains(q, autoescape=True)).order_by(
+            (Lemma.title == q).desc(), Lemma.updated_at.desc(), Lemma.id.desc()
+        )
+        pagination = db.paginate(query, page=_page_arg('page'), per_page=12)
+    return render_template('result.html', q=q, pagination=pagination)
 
 @user.route('/detail', methods=['GET'])
 def detail():
-    title = request.args.get('title', '').strip()
-    if not title:
-        flash('未指定词条')
-        return redirect(url_for('apple.home'))
-    fullcon = Lemma.query.filter_by(title=title).first()
-    if fullcon is None:
-        flash('所查词条不存在')
-        return redirect(url_for('apple.home'))
-    # D-48: 原子 view_count +1,SQL 层 `view_count = view_count + 1`,无 lost-update
-    db.session.execute(
-        update(Lemma).where(Lemma.id == fullcon.id).values(view_count=Lemma.view_count + 1)
+    lemma = db.first_or_404(
+        select(Lemma).where(Lemma.title == request.args.get('title', '').strip())
     )
-    db.session.commit()
-    # D-39 携带 + D-69: 查 comments(时间倒序)和 backlinks(wiki 链接引用本词条)
-    comments = Comment.query.filter_by(lemma_id=fullcon.id).order_by(Comment.time.desc()).all()
-    related_lemmas = Lemma.query.filter(Lemma.content.contains('[[' + fullcon.title + ']]')).limit(10).all()
+    page = _page_arg('comment_page')
+    if page == 1:
+        db.session.execute(
+            update(Lemma).where(Lemma.id == lemma.id).values(view_count=Lemma.view_count + 1)
+        )
+        db.session.commit()
+    return render_detail(lemma, page=page)
+
+
+def render_detail(lemma, *, page=1, comment_draft='', comment_error=None):
+    """渲染词条、关联词条与一页评论；校验失败时保留评论草稿。"""
+    comments = db.paginate(
+        select(Comment).where(Comment.lemma_id == lemma.id).order_by(
+            Comment.time.desc(), Comment.id.desc()
+        ),
+        page=page, per_page=15,
+    )
+    related_lemmas = db.session.scalars(
+        select(Lemma).where(
+            Lemma.id != lemma.id,
+            Lemma.content.contains('[[' + escape(lemma.title, quote=False) + ']]', autoescape=True),
+        ).order_by(Lemma.updated_at.desc(), Lemma.id.desc()).limit(6)
+    ).all()
     return render_template(
-        'detail.html',
-        fullcon=fullcon,
-        comments=comments,
-        related_lemmas=related_lemmas,
+        'detail.html', fullcon=lemma, comments=comments, related_lemmas=related_lemmas,
+        comment_draft=comment_draft, comment_error=comment_error,
+        comment_login_url=url_for(
+            'apple.login', next=url_for('apple.detail', title=lemma.title, _anchor='comments')
+        ),
     )
 
 @user.route('/modify')
 @login_required
 def modify():
-    prefill_title = request.args.get('title', '').strip()
-    fullcon = Lemma.query.filter_by(title=prefill_title).first() if prefill_title else None
-    return render_template('modify.html', prefill_title=prefill_title, fullcon=fullcon)
-
-# @user.route('/detail1')
-# @login_required
-# def detail():
-#     return render_template('detail.html')
+    lemma = db.first_or_404(
+        select(Lemma).where(Lemma.title == request.args.get('title', '').strip())
+    )
+    return render_template('lemma_form.html', lemma=lemma, title=lemma.title,
+                           content=clean_content(lemma.content))

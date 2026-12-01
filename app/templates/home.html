@@ -1,36 +1,42 @@
 {% extends 'base.html' %}
+{% from '_components.html' import search_form, lemma_grid %}
 
-{% block title %}641 大百科 — 主页{% endblock %}
+{% block title %}641 大百科 · 首页{% endblock %}
 
 {% block content %}
-  <section class="baike-search-hero">
-    <h1>搜索词条</h1>
-    <p>输入词条标题的关键字,边输边搜。</p>
-
-    {# HTMX 边输边出搜索框(D-45):1 字符起触发,300ms 防抖,请求 /user/search?q=... #}
-    <input type="search"
-           name="q"
-           id="search-input"
-           placeholder="输入词条标题..."
-           autocomplete="off"
-           hx-get="{{ url_for('apple.search') }}"
-           hx-trigger="keyup changed delay:300ms"
-           hx-target="#results"
-           hx-indicator="#spinner">
-
-    <span id="spinner" class="htmx-indicator" aria-busy="true">搜索中…</span>
-
-    {# 禁用 JS 时的 fallback(渐进增强):noscript 用户走整页 GET 提交 #}
-    <noscript>
-      <form action="{{ url_for('apple.search') }}" method="get" style="margin-top:1rem;">
-        <input type="search" name="q" required placeholder="输入词条标题...">
-        <button type="submit">搜索</button>
-      </form>
-    </noscript>
+  <section class="search-hero" aria-labelledby="home-heading">
+    <div class="hero-copy">
+      <p class="eyebrow">641 大百科 · 互动百科</p>
+      <h1 id="home-heading">从一个词条开始</h1>
+      <p class="hero-description">查找你感兴趣的知识，也把你知道的分享给大家。</p>
+      {{ search_form('home-search') }}
+    </div>
+    <svg class="hero-art" viewBox="0 0 300 210" fill="none" aria-hidden="true">
+      <circle cx="158" cy="107" r="84" fill="currentColor" opacity=".10"/>
+      <circle cx="158" cy="107" r="101" stroke="currentColor" opacity=".30" stroke-dasharray="3 8"/>
+      <path d="M81 68c30-8 54-4 77 11 23-15 47-19 77-11v86c-30-8-54-4-77 11-23-15-47-19-77-11V68Z" class="hero-art-cover"/>
+      <path d="M92 53c26-3 49 6 66 20 17-14 40-23 66-20v85c-26-3-49 6-66 20-17-14-40-23-66-20V53Z" class="hero-art-pages"/>
+      <path d="M158 73v85M106 76c14 0 27 4 37 11m-37 5c14 0 27 4 37 11m-37 5c14 0 27 4 37 11m30-32c10-7 23-11 37-11m-37 27c10-7 23-11 37-11m-37 27c10-7 23-11 37-11" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".50"/>
+      <path d="M60 47v20m-10-10h20m174 70v18m-9-9h18m-19-97v12m-6-6h12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="56" cy="116" r="4" fill="currentColor"/><circle cx="257" cy="81" r="3" fill="currentColor"/>
+    </svg>
   </section>
 
-  {# HTMX 搜索结果区域:HTMX 触发时会用 _search_result.html 片段替换 #}
-  <section id="results" aria-live="polite">
-    {% include '_search_result.html' %}
+  <section class="home-recent" aria-labelledby="recent-heading">
+    <header class="section-heading">
+      <div>
+        <p class="eyebrow">百科动态</p>
+        <h2 id="recent-heading">近期词条</h2>
+      </div>
+    </header>
+    {% if recent %}
+      {{ lemma_grid(recent) }}
+    {% else %}
+      <div class="panel empty-state">
+        <h3>还没有词条</h3>
+        <p>分享一项你熟悉的知识，写下百科的第一条记录。</p>
+        <a class="button" href="{{ url_for('apple.add') }}">创建词条</a>
+      </div>
+    {% endif %}
   </section>
 {% endblock %}

@@ -1,68 +1,88 @@
 {% extends 'base.html' %}
+{% from '_components.html' import page_navigation %}
 
-{% block title %}{{ fullcon.title }} — 641 大百科{% endblock %}
+{% block title %}{{ fullcon.title }} · 641 大百科{% endblock %}
 
 {% block content %}
-  <article class="baike-card">
-    <header>
-      <h1>{{ fullcon.title }}</h1>
-      <p>
-        <span class="baike-meta">最后编辑于 {{ fullcon.updated_at.strftime('%Y-%m-%d %H:%M') }}</span>
-        <span class="baike-meta">浏览 {{ fullcon.view_count }} 次</span>
-      </p>
-    </header>
+  <nav class="breadcrumbs" aria-label="当前位置">
+    <a href="{{ url_for('apple.home') }}">百科首页</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ fullcon.title }}</span>
+  </nav>
 
-    <div class="baike-prose">{{ fullcon.content | wikilink | safe }}</div>
+  <div class="detail-layout">
+    <div class="detail-main">
+      <article id="article" class="panel article-panel" tabindex="-1">
+        <header class="article-heading">
+          <p class="eyebrow">百科词条</p>
+          <h1>{{ fullcon.title }}</h1>
+          <p class="entry-meta">
+            {% if fullcon.updated_at %}<span>更新于 {{ fullcon.updated_at|local_time }}</span>{% endif %}
+            <span>{{ fullcon.view_count }} 次浏览</span>
+          </p>
+        </header>
 
-    <footer class="baike-detail-actions">
-      {% if current_user.is_authenticated %}
-      <a href="{{ url_for('apple.modify') }}" role="button" class="secondary">修改词条</a>
-      {% endif %}
-      {% if current_user.is_authenticated and current_user.is_admin %}
-      <form action="{{ url_for('admin.delete_lemma', lemma_id=fullcon.id) }}" method="post" class="baike-inline-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="contrast" onclick="return confirm('确定删除该词条?')">删除词条</button>
-      </form>
-      {% endif %}
-    </footer>
-  </article>
+        <div class="prose">{{ fullcon.content|wikilink }}</div>
 
-  {% if related_lemmas %}
-  <aside class="baike-card" style="margin-top:1.5rem;">
-    <h3>相关词条</h3>
-    <ul>
-      {% for related in related_lemmas %}
-      <li><a href="{{ url_for('apple.detail', title=related.title) }}">{{ related.title }}</a></li>
-      {% endfor %}
-    </ul>
-  </aside>
-  {% endif %}
+        <footer class="article-actions action-row">
+          <a class="button button-secondary" href="{{ url_for('apple.modify', title=fullcon.title) }}">编辑词条</a>
+          <a class="button button-secondary" href="#comments">查看讨论</a>
+          {% if current_user.is_authenticated and current_user.is_admin %}
+            <form action="{{ url_for('admin.delete_lemma', lemma_id=fullcon.id) }}" method="post" data-confirm="确定删除此词条？此操作无法撤销。">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="button button-danger" type="submit">删除词条</button>
+            </form>
+          {% endif %}
+        </footer>
+      </article>
 
-  <section id="comments" class="baike-card" style="margin-top:1.5rem;">
-    <h2>评论</h2>
-    <div id="comments-list"
-         hx-on::after-request="if(event.detail.successful) this.reset()">
-      {% for comment in comments %}
-        {% include '_comment.html' %}
-      {% endfor %}
+      <section id="comments" class="panel discussion-panel" aria-labelledby="discussion-heading" tabindex="-1">
+        <header class="section-heading">
+          <div>
+            <p class="eyebrow">交流与补充</p>
+            <h2 id="discussion-heading">词条讨论</h2>
+          </div>
+        </header>
+
+        {% if current_user.is_authenticated %}
+          <form class="comment-form" action="{{ url_for('api.comment') }}" method="post">
+            <input type="hidden" name="lemma_id" value="{{ fullcon.id }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="comment-content">写评论</label>
+            <p id="comment-hint" class="field-hint">写下你对词条的补充、提问或建议（最多 320 字）。</p>
+            {% if comment_error is defined and comment_error %}
+              <p id="comment-error" class="notice notice-error" role="alert">{{ comment_error }}</p>
+            {% endif %}
+            <textarea id="comment-content" name="content" maxlength="320" required rows="3" aria-describedby="comment-hint{% if comment_error is defined and comment_error %} comment-error{% endif %}"{% if comment_error is defined and comment_error %} aria-invalid="true"{% endif %}>{{ comment_draft|default('')|forceescape }}</textarea>
+            <button class="button" type="submit">发布评论</button>
+          </form>
+        {% else %}
+          <p class="discussion-invite"><a href="{{ comment_login_url }}">登录后参与讨论</a></p>
+        {% endif %}
+
+        {% if comments.items %}
+          <div class="comment-list">
+            {% for comment in comments.items %}
+              {% include '_comment.html' %}
+            {% endfor %}
+          </div>
+          {% call(page) page_navigation(comments, '评论分页') %}{{ url_for('apple.detail', title=fullcon.title, comment_page=page, _anchor='comments') }}{% endcall %}
+        {% else %}
+          <p class="discussion-empty">还没有评论，欢迎留下第一条。</p>
+        {% endif %}
+      </section>
     </div>
 
-    {% if current_user.is_authenticated %}
-    <form hx-post="{{ url_for('api.comment') }}"
-          hx-target="#comments-list"
-          hx-swap="afterbegin"
-          hx-on::after-request="if(event.detail.successful) this.reset()"
-          action="{{ url_for('api.comment') }}"
-          method="post"
-          style="margin-top:1rem;">
-      <input type="hidden" name="lemma_id" value="{{ fullcon.id }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>
-        您说～
-        <textarea name="content" maxlength="320" required rows="3"></textarea>
-      </label>
-      <button type="submit">发布评论</button>
-    </form>
+    {% if related_lemmas %}
+      <aside class="panel related-panel" aria-labelledby="related-heading">
+        <h2 id="related-heading">相关词条</h2>
+        <p class="muted">引用本词条的页面</p>
+        <ul class="related-list">
+          {% for related in related_lemmas %}
+            <li><a href="{{ url_for('apple.detail', title=related.title) }}">{{ related.title }}</a></li>
+          {% endfor %}
+        </ul>
+      </aside>
     {% endif %}
-  </section>
+  </div>
 {% endblock %}

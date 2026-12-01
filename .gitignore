@@ -3,15 +3,21 @@
 # virtualenv
 .venv
 venv/
+venvbaike/
 ENV/
 /.claude/
 
+__pycache__/
+*.py[cod]
+.pytest_cache/
+/instance/
+
 # local env files (secrets)
-.env
-.envrc
-.env.*.local       # 任何 .env.{env}.local 形式的本地覆盖(部署时填的 .env.prod.local 在此)
-.env.prod
-# 注意:.env.dev  是模板,正常进 git
+/.env
+/.envrc
+/.env.*
+!/.env.dev
 
 # 构建产物
-baike-latest.tar
+/baike-latest.tar
+/baike-secure.tar

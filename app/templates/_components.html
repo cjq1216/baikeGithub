@@ -1,0 +1,72 @@
+{% macro search_form(id, q='') %}
+  <form class="search-form" action="{{ url_for('apple.search') }}" method="get" role="search" aria-label="搜索词条">
+    <label class="sr-only" for="{{ id }}">词条标题关键词</label>
+    <div class="search-input">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <input id="{{ id }}" type="search" name="q" value="{{ q }}" placeholder="输入词条标题关键词" enterkeyhint="search" maxlength="40" required>
+    </div>
+    <button class="button" type="submit">搜索</button>
+  </form>
+{% endmacro %}
+
+{% macro lemma_grid(lemmas) %}
+  <div class="lemma-grid">
+    {% for lemma in lemmas %}
+      {% set excerpt = lemma.content|striptags|trim %}
+      <article class="panel lemma-card">
+        <h3><a href="{{ url_for('apple.detail', title=lemma.title) }}">{{ lemma.title }}</a></h3>
+        {% if excerpt %}<p class="lemma-excerpt">{{ excerpt|truncate(95, true, '…', 0) }}</p>{% endif %}
+        <p class="entry-meta">
+          {% if lemma.updated_at %}<span>更新于 {{ lemma.updated_at|local_time }}</span>{% endif %}
+          <span>{{ lemma.view_count }} 次浏览</span>
+        </p>
+      </article>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro page_navigation(pagination, label) %}
+  {% if pagination.has_prev or pagination.has_next %}
+    <nav class="pagination" aria-label="{{ label }}">
+      {% if pagination.has_prev %}<a href="{{ caller(pagination.prev_num) }}" rel="prev">上一页</a>{% endif %}
+      {% for page in pagination.iter_pages(left_edge=1, left_current=1, right_current=1, right_edge=1) %}
+        {% if page is none %}
+          <span class="page-gap" aria-hidden="true">…</span>
+        {% elif page == pagination.page %}
+          <span aria-current="page" aria-label="第 {{ page }} 页">{{ page }}</span>
+        {% else %}
+          <a href="{{ caller(page) }}" aria-label="第 {{ page }} 页">{{ page }}</a>
+        {% endif %}
+      {% endfor %}
+      {% if pagination.has_next %}<a href="{{ caller(pagination.next_num) }}" rel="next">下一页</a>{% endif %}
+    </nav>
+  {% endif %}
+{% endmacro %}
+
+{% macro account_form(register, name='', next_url='', form_error='') %}
+  {% set action = '注册' if register else '登录' %}
+  {% set other_endpoint = 'apple.login' if register else 'apple.regist' %}
+  <section class="panel account-panel" aria-labelledby="account-heading">
+    <header class="page-heading">
+      <p class="eyebrow">百科账户</p>
+      <h1 id="account-heading">{{ '创建账号' if register else '登录' }}</h1>
+      <p class="muted">{{ '加入百科，一起编写词条、参与讨论。' if register else '登录后可以编写词条、参与讨论。' }}</p>
+    </header>
+    <form class="field-stack" action="{{ url_for('api.registBusiness' if register else 'api.loginBusiness') }}" method="post"{% if form_error %} aria-describedby="account-error"{% endif %}>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      {% if form_error %}<p class="notice notice-error" id="account-error" role="alert">{{ form_error }}</p>{% endif %}
+      <div class="field">
+        <label for="account-name">用户名</label>
+        <input type="text" id="account-name" name="name" value="{{ name }}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required{% if register %} minlength="6" aria-describedby="account-length"{% endif %}>
+      </div>
+      <div class="field">
+        <label for="account-password">密码</label>
+        <input type="password" id="account-password" name="password" autocomplete="{{ 'new-password' if register else 'current-password' }}" required{% if register %} minlength="6" maxlength="30" aria-describedby="account-length"{% endif %}>
+      </div>
+      {% if register %}<p class="field-hint" id="account-length">用户名和密码均需为 6–30 个字符。</p>{% endif %}
+      <button class="button" type="submit">{{ action }}</button>
+    </form>
+    <p class="account-other">{{ '已有账号？' if register else '还没有账号？' }} <a href="{{ url_for(other_endpoint, next=next_url) if next_url else url_for(other_endpoint) }}">{{ '去登录' if register else '去注册' }}</a></p>
+  </section>
+{% endmacro %}
